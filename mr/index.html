@@ -2282,7 +2282,7 @@
       <span class="eq-bar" style="height:10px;"></span>
     </span>
   </button>
-  <audio id="bgMusic" src="../assets/sar-sukhachi-shravani-marathi-song-with-lyrics-mangalashtak-once-more-mukta-swa_YQeJgDOf.mp3" loop preload="metadata"></audio>
+  <audio id="bgMusic" src="../assets/wedding-song-mr.mp3" loop preload="auto" playsinline></audio>
 
   <main>
     <!-- ============================================================
@@ -2766,18 +2766,44 @@
         ? `${window.location.origin}/assets/`
         : new URL(document.documentElement.lang === 'mr' ? '../assets/' : './assets/', window.location.href).href;
       const MUSIC_TRACKS = {
-        en: `${INITIAL_ASSET_BASE}Wedding%20Bells%20(Kalyanam).mp3`,
-        mr: `${INITIAL_ASSET_BASE}sar-sukhachi-shravani-marathi-song-with-lyrics-mangalashtak-once-more-mukta-swa_YQeJgDOf.mp3`
+        en: `${INITIAL_ASSET_BASE}wedding-song-en.mp3`,
+        mr: `${INITIAL_ASSET_BASE}wedding-song-mr.mp3`
       };
       const musicBtn = document.getElementById('musicBtn');
       const bgMusic = document.getElementById('bgMusic');
       let userPausedMusic = false;
+      let audioFadeRaf = null;
 
       function syncMusicUI(isPlaying) {
         if (!musicBtn) return;
         musicBtn.classList.toggle('playing', isPlaying);
         musicBtn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
         musicBtn.setAttribute('aria-label', isPlaying ? 'Pause wedding background music' : 'Play wedding background music');
+      }
+
+      function fadeInAudio(targetVol = 0.9, durationMs = 650) {
+        if (!bgMusic) return;
+        if (audioFadeRaf) cancelAnimationFrame(audioFadeRaf);
+        try { bgMusic.volume = 0.05; } catch {}
+        const start = performance.now();
+        function step(now) {
+          const t = Math.min(1, (now - start) / durationMs);
+          try { bgMusic.volume = 0.05 + (targetVol - 0.05) * t; } catch {}
+          if (t < 1 && !bgMusic.paused) {
+            audioFadeRaf = requestAnimationFrame(step);
+          } else {
+            audioFadeRaf = null;
+          }
+        }
+        audioFadeRaf = requestAnimationFrame(step);
+      }
+
+      function playMusicSmooth() {
+        if (!bgMusic) return;
+        bgMusic.play().then(() => {
+          syncMusicUI(true);
+          fadeInAudio();
+        }).catch(() => {});
       }
 
       function syncMusicForLanguage(lang) {
@@ -2788,9 +2814,10 @@
         if (currentResolved === targetSrc) return;
         const wasPlaying = !bgMusic.paused;
         bgMusic.src = targetSrc;
+        bgMusic.preload = 'auto';
         bgMusic.load();
         if (wasPlaying && !userPausedMusic) {
-          bgMusic.play().then(() => syncMusicUI(true)).catch(() => {});
+          playMusicSmooth();
         } else {
           syncMusicUI(false);
         }
@@ -2799,7 +2826,7 @@
       function startMusic() {
         if (!bgMusic || userPausedMusic) return;
         syncMusicForLanguage(currentLang);
-        bgMusic.play().then(() => syncMusicUI(true)).catch(() => {});
+        playMusicSmooth();
       }
 
       if (musicBtn && bgMusic) {
@@ -2808,9 +2835,16 @@
           if (bgMusic.paused) {
             userPausedMusic = false;
             syncMusicForLanguage(currentLang);
-            bgMusic.play().then(() => syncMusicUI(true)).catch(() => {});
+            playMusicSmooth();
           } else {
             userPausedMusic = true;
+            if (audioFadeRaf) cancelAnimationFrame(audioFadeRaf);
+            bgMusic.pause();
+            syncMusicUI(false);
+          }
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && !bgMusic.paused) {
             bgMusic.pause();
             syncMusicUI(false);
           }
