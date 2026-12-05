@@ -1,0 +1,7 @@
+{
+  "trailingSlash": true,
+  "rewrites": [
+    { "source": "/marathi", "destination": "/mr/" },
+    { "source": "/marathi/", "destination": "/mr/" }
+  ]
+}
