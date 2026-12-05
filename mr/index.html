@@ -2282,7 +2282,7 @@
       <span class="eq-bar" style="height:10px;"></span>
     </span>
   </button>
-  <audio id="bgMusic" src="../assets/Wedding%20Bells%20(Kalyanam).mp3" loop preload="metadata"></audio>
+  <audio id="bgMusic" src="../assets/sar-sukhachi-shravani-marathi-song-with-lyrics-mangalashtak-once-more-mukta-swa_YQeJgDOf.mp3" loop preload="metadata"></audio>
 
   <main>
     <!-- ============================================================
@@ -2759,9 +2759,16 @@
       const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       /* ============================================================
-         BACKGROUND MUSIC CONTROL
+         BACKGROUND MUSIC CONTROL (LANGUAGE-AWARE)
          ============================================================ */
-      const MUSIC_SRC = "../assets/Wedding%20Bells%20(Kalyanam).mp3";
+      const IS_HTTP = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+      const INITIAL_ASSET_BASE = IS_HTTP
+        ? `${window.location.origin}/assets/`
+        : new URL(document.documentElement.lang === 'mr' ? '../assets/' : './assets/', window.location.href).href;
+      const MUSIC_TRACKS = {
+        en: `${INITIAL_ASSET_BASE}Wedding%20Bells%20(Kalyanam).mp3`,
+        mr: `${INITIAL_ASSET_BASE}sar-sukhachi-shravani-marathi-song-with-lyrics-mangalashtak-once-more-mukta-swa_YQeJgDOf.mp3`
+      };
       const musicBtn = document.getElementById('musicBtn');
       const bgMusic = document.getElementById('bgMusic');
       let userPausedMusic = false;
@@ -2773,17 +2780,34 @@
         musicBtn.setAttribute('aria-label', isPlaying ? 'Pause wedding background music' : 'Play wedding background music');
       }
 
+      function syncMusicForLanguage(lang) {
+        if (!bgMusic) return;
+        const targetSrc = MUSIC_TRACKS[lang === 'mr' ? 'mr' : 'en'];
+        if (!targetSrc) return;
+        const currentResolved = bgMusic.currentSrc || (bgMusic.getAttribute('src') ? new URL(bgMusic.getAttribute('src'), window.location.href).href : '');
+        if (currentResolved === targetSrc) return;
+        const wasPlaying = !bgMusic.paused;
+        bgMusic.src = targetSrc;
+        bgMusic.load();
+        if (wasPlaying && !userPausedMusic) {
+          bgMusic.play().then(() => syncMusicUI(true)).catch(() => {});
+        } else {
+          syncMusicUI(false);
+        }
+      }
+
       function startMusic() {
-        if (!MUSIC_SRC || !bgMusic || userPausedMusic) return;
+        if (!bgMusic || userPausedMusic) return;
+        syncMusicForLanguage(currentLang);
         bgMusic.play().then(() => syncMusicUI(true)).catch(() => {});
       }
 
-      if (MUSIC_SRC && musicBtn && bgMusic) {
-        if (!bgMusic.getAttribute('src')) bgMusic.src = MUSIC_SRC;
+      if (musicBtn && bgMusic) {
         musicBtn.classList.add('configured');
         musicBtn.addEventListener('click', () => {
           if (bgMusic.paused) {
             userPausedMusic = false;
+            syncMusicForLanguage(currentLang);
             bgMusic.play().then(() => syncMusicUI(true)).catch(() => {});
           } else {
             userPausedMusic = true;
@@ -3489,6 +3513,7 @@
           countdownLabel.textContent = t.countdownDone;
         }
         updateCalendarLinks();
+        syncMusicForLanguage(currentLang);
 
         langSwitchBtns.forEach((btn) => {
           const active = btn.dataset.lang === currentLang;
